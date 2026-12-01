@@ -16,6 +16,8 @@ If someone refuses to reveal by the deadline, the circle is cancelled and every 
 
 1. **Create.** The organizer calls `CreateCircle` with a name, a deposit in `ugnot` (1 GNOT = 1,000,000 ugnot), and three Unix-second deadlines: signup, reveal, and confirm. The organizer is not enrolled automatically.
 2. **Join.** Each member sends exactly the deposit and a display name, optional wishlist, and `commit = CommitOf(nonce)`. Keep the nonce private until reveal. You can `Leave` and get the deposit back while signup is still open.
+
+   On [gnoweb](https://onyx.testnets.gno.land) with the Adena wallet, open the **Actions** tab and find `CommitOf` (it is a public, non-crossing function, so it is evaluated as a free read-only query). Type your nonce; the hex appears in the live **Result** box, or click **Eval**. Do not click **Execute** on `CommitOf`, or the nonce would be broadcast in a transaction. Then call `Join` with that hex and attach the exact deposit.
 3. **Close signup.** The organizer may close early once there are at least three members. After the signup deadline, anyone may close it.
 4. **Reveal.** Each member publishes their nonce. It must match the commit from step 2.
 5. **Draw.** Anyone may call `Draw` after everyone has revealed. The result does not depend on who calls it.
@@ -53,24 +55,34 @@ Open [http://localhost:8888](http://localhost:8888) and click into `gno.land/r/d
 
 ## Deploy (Onyx testnet)
 
-Do this from your own machine, with your own key. Change the module path first so it matches your address-based namespace:
+Do this from your own machine, with your own key. Page links are derived at runtime from the realm's package path, so you do not edit `render.gno` when the path changes. Packages on Gno are immutable, so a new version is a new path (for example `yulecircle2`).
+
+Run `gno test -v .` first, while `gnomod.toml` is still `gno.land/r/dev/yulecircle`. Then set the module path to your address-based namespace so it matches `-pkgpath`:
 
 ```sh
-gno mod init gno.land/r/<your-g1-address>/yulecircle
-# also change the "/r/dev/yulecircle" links in render.gno
+# after tests pass; replace the address if needed
+# macOS sed needs the empty '' after -i
+sed -i '' 's|gno.land/r/dev/yulecircle|gno.land/r/<your-g1-address>/yulecircle2|' gnomod.toml
 ```
 
 Get test GNOT from [faucet.gno.land](https://faucet.gno.land) (pick Onyx). Then:
 
 ```sh
-gnokey maketx addpkg   -pkgpath "gno.land/r/<your-g1-address>/yulecircle"   -pkgdir .   -gas-fee 5000ugnot -gas-wanted 50000000   -max-deposit 20000000ugnot   -chainid onyx-1   -remote https://rpc.onyx.testnets.gno.land:443   <your-key-name>
+gnokey maketx addpkg \
+  -pkgpath "gno.land/r/<your-g1-address>/yulecircle2" \
+  -pkgdir . \
+  -broadcast \
+  -gas-wanted 100000000 \
+  -gas-fee 1000000ugnot \
+  -max-deposit 20000000ugnot \
+  -chainid onyx-1 \
+  -remote https://rpc.onyx.testnets.gno.land:443 \
+  <your-key-name>
 ```
 
 Wait a few seconds for package approval ([gpas on Onyx](https://gpas.onyx.testnets.gno.land/) lists the verdict). Then browse:
 
-`https://onyx.testnets.gno.land/r/<your-g1-address>/yulecircle`
-
-Full command notes, a day-by-day schedule, and the demo-video outline are in [PLAN.md](PLAN.md).
+`https://onyx.testnets.gno.land/r/<your-g1-address>/yulecircle2`
 
 ## License
 

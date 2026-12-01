@@ -1,6 +1,7 @@
 package yulecircle
 
 import (
+	"chain/runtime/unsafe"
 	"strconv"
 	"strings"
 	"time"
@@ -38,8 +39,9 @@ func Render(path string) string {
 }
 
 func basePath() string {
-	// Update this prefix when you deploy under gno.land/r/<your-address>/yulecircle.
-	return "/r/dev/yulecircle"
+	// PkgPath is "gno.land/r/..."; gnoweb links omit the domain.
+	// Render has no cur, so this is the documented way to read our path.
+	return strings.TrimPrefix(unsafe.CurrentRealm().PkgPath(), "gno.land")
 }
 
 func renderHome() string {
@@ -47,6 +49,9 @@ func renderHome() string {
 	out += "A Secret Santa for groups on Gno.land. Join a circle, reveal your nonce, and get one person to give a gift to.\n\n"
 	out += "**Fairness:** the draw is a public commit-reveal plus a single cycle, so nobody can rig who they get. "
 	out += "**Not secret on-chain:** anyone who reads the chain can recompute the matching. Pages here just don't list other people's assignments.\n\n"
+	out += "To join from the **Actions** tab: open `CommitOf`, type a secret nonce, and read the hex in the live **Result** (or click **Eval**). "
+	out += "That is a free read-only query — do not click **Execute** for `CommitOf`, or your nonce would be broadcast. "
+	out += "Copy the hex into `Join` along with the exact deposit.\n\n"
 	n := CircleCount()
 	if n == 0 {
 		out += "No circles yet. Create one with `CreateCircle`.\n"

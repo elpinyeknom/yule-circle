@@ -2,6 +2,8 @@ package yulecircle
 
 import (
 	"chain"
+	"chain/runtime/unsafe"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -258,9 +260,16 @@ func TestResolveUnconfirmed(cur realm, t *testing.T) {
 	}
 }
 
+func asThisRealm() {
+	// Render/qrender run with this realm as current. After SetRealm(user)
+	// in a test, switch back so links match a real gnoweb page.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/yulecircle"))
+}
+
 func TestRenderListsCircleAndHidesPairs(cur realm, t *testing.T) {
 	reset()
 	id := openThree(cur)
+	asThisRealm()
 	home := Render("")
 	if !strings.Contains(home, "Office party") {
 		t.Fatalf("home missing circle name: %s", home)
@@ -275,6 +284,7 @@ func TestRenderListsCircleAndHidesPairs(cur realm, t *testing.T) {
 	closeAndRevealThree(cur, id)
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Draw(cross(cur), id)
+	asThisRealm()
 	toAddr, toName := Gifttee(id, alice)
 	assign := Render("c/1/for/" + alice.String())
 	if !strings.Contains(assign, toName) || !strings.Contains(assign, toAddr.String()) {
@@ -328,4 +338,41 @@ func TestInvalidDeadlines(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "reveal deadline must be after signup deadline", func() {
 		CreateCircle(cross(cur), "X", testDeposit, now+100, now+50, now+200)
 	})
+}
+
+func TestRenderLinksUseRealmPath(cur realm, t *testing.T) {
+	reset()
+	id := openThree(cur)
+	asThisRealm()
+	pkg := unsafe.CurrentRealm().PkgPath()
+	want := strings.TrimPrefix(pkg, "gno.land")
+	if want != "/r/dev/yulecircle" {
+		t.Fatalf("pkg path %q -> base %q, want /r/dev/yulecircle", pkg, want)
+	}
+	if basePath() != want {
+		t.Fatalf("basePath() = %q, want %q", basePath(), want)
+	}
+	home := Render("")
+	circleLink := want + ":c/" + strconv.Itoa(id)
+	if !strings.Contains(home, "]("+circleLink+")") {
+		t.Fatalf("home missing link %s\n%s", circleLink, home)
+	}
+	page := Render("c/" + strconv.Itoa(id))
+	if !strings.Contains(page, "]("+want+")") {
+		t.Fatalf("circle page missing home link %s\n%s", want, page)
+	}
+	closeAndRevealThree(cur, id)
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Draw(cross(cur), id)
+	// SetRealm must run in this function so it mutates this frame's cur,
+	// which unsafe.CurrentRealm() (used by Render) then observes.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/dev/yulecircle"))
+	if basePath() != want {
+		t.Fatalf("basePath after draw = %q, want %q (pkg %q)", basePath(), want, unsafe.CurrentRealm().PkgPath())
+	}
+	assign := Render("c/" + strconv.Itoa(id) + "/for/" + alice.String())
+	back := want + ":c/" + strconv.Itoa(id)
+	if !strings.Contains(assign, "]("+back+")") {
+		t.Fatalf("assignment page missing back link %s\n%s", back, assign)
+	}
 }
